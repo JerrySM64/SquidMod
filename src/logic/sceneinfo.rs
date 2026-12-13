@@ -17,12 +17,6 @@ pub fn fetch_scene_info(pm: &ProcessMemory) -> Result<SceneRecord> {
     let mut current_mode = "Unknown".to_string();
     let mut current_mode_id = -1;
 
-    if mode_base_addr != 0
-         && let Ok(mode_id) = pm.read_u32((mode_base_addr as u64) + 0x18) {
-             current_mode_id = mode_id as i32;
-             current_mode = get_scene_mode_name(current_mode_id).to_string();
-         }
-
     if base_addr == 0 {
         return Ok(SceneRecord {
             current_scene_id: 0,
@@ -35,6 +29,14 @@ pub fn fetch_scene_info(pm: &ProcessMemory) -> Result<SceneRecord> {
     }
 
     let current_scene_id = pm.read_u32((base_addr as u64) + 0x15C).unwrap_or(0);
+
+    if mode_base_addr != 0
+        && current_scene_id < 64
+        && let Ok(mode_id) = pm.read_u32((mode_base_addr as u64) + 0x18 + (current_scene_id as u64) * 4) {
+            current_mode_id = mode_id as i32;
+            current_mode = get_scene_mode_name(current_mode_id).to_string();
+        }
+
     let scene_info_id = pm.read_u32((base_addr as u64) + 0x160).unwrap_or(0);
     let last_scene_id = pm.read_u32((base_addr as u64) + 0x164).unwrap_or(0);
     let next_scene_id = pm.read_u32((base_addr as u64) + 0x168).unwrap_or(0);
