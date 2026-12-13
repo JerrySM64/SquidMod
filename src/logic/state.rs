@@ -23,6 +23,7 @@ pub struct AppState {
     pub content_stack: Option<gtk::Stack>,
     pub sidebar_list: Option<gtk::ListBox>,
     pub content_title: Option<adw::WindowTitle>,
+    pub memory_viewer_tabs: Option<adw::InlineViewSwitcher>,
     pub injected_groups: HashMap<String, glib::object::WeakRef<adw::PreferencesPage>>,
     pub engine_state: std::sync::Arc<std::sync::Mutex<EngineState>>,
     pub ui_sender: std::sync::mpsc::Sender<crate::plugin::ffi::UiCommand>,

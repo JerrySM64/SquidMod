@@ -11,3 +11,4 @@ pub mod state;
 pub mod telemetry;
 pub mod update;
 pub mod utilities;
+pub mod watchlist;

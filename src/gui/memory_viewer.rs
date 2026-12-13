@@ -180,7 +180,6 @@ pub fn create_memory_viewer_page(state: &Rc<RefCell<AppState>>) -> adw::Preferen
         row_labels.push((addr_lbl, data_lbls));
     }
     mem_group.add(&grid_box);
-    page.add(&mem_group);
 
 
     // --- POINTER VIEWER ---
@@ -238,7 +237,28 @@ pub fn create_memory_viewer_page(state: &Rc<RefCell<AppState>>) -> adw::Preferen
     val_row.add_suffix(&val_label);
     ptr_group.add(&val_row);
 
-    page.add(&ptr_group);
+    let viewer_box = gtk::Box::new(gtk::Orientation::Vertical, 24);
+    viewer_box.append(&mem_group);
+    viewer_box.append(&ptr_group);
+
+    let watch_box = gtk::Box::new(gtk::Orientation::Vertical, 24);
+    watch_box.append(&crate::gui::watch_list::create_watch_list_group(state));
+
+    let view_stack = adw::ViewStack::builder()
+        .vhomogeneous(false)
+        .build();
+    view_stack.add_titled_with_icon(&viewer_box, Some("viewer"), "Memory Viewer", "view-reveal-symbolic");
+    view_stack.add_titled_with_icon(&watch_box, Some("watch_list"), "Watch List", "view-list-bullet-symbolic");
+
+    let tab_switcher = adw::InlineViewSwitcher::builder()
+        .stack(&view_stack)
+        .valign(gtk::Align::Center)
+        .build();
+    state.borrow_mut().memory_viewer_tabs = Some(tab_switcher);
+
+    let tabs_group = adw::PreferencesGroup::new();
+    tabs_group.add(&view_stack);
+    page.add(&tabs_group);
 
     // --- LOGIC ---
 

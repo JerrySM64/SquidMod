@@ -46,6 +46,7 @@ pub(crate) fn build_ui(app: &adw::Application) {
         content_stack: None,
         sidebar_list: None,
         content_title: None,
+        memory_viewer_tabs: None,
         injected_groups: HashMap::new(),
         engine_state: engine_state.clone(),
         ui_sender: ui_tx.clone(),
@@ -110,8 +111,13 @@ pub(crate) fn build_ui(app: &adw::Application) {
 
     state.borrow_mut().sidebar_list = Some(sidebar_list.clone());
 
+    let content_header = adw::HeaderBar::new();
+    content_header.set_title_widget(Some(&content_title));
+
     let content_stack_clone = content_stack.clone();
     let content_title_clone = content_title.clone();
+    let content_header_clone = content_header.clone();
+    let memory_viewer_tabs = state.borrow().memory_viewer_tabs.clone();
 
     sidebar_list.connect_row_selected(move |_, row| {
         if let Some(row) = row {
@@ -124,6 +130,10 @@ pub(crate) fn build_ui(app: &adw::Application) {
                     .map(|(_, t, _)| *t)
                     .unwrap_or(name.as_str());
                 content_title_clone.set_title(title);
+                match (&memory_viewer_tabs, name.as_str()) {
+                    (Some(tabs), "memory_viewer") => content_header_clone.set_title_widget(Some(tabs)),
+                    _ => content_header_clone.set_title_widget(Some(&content_title_clone)),
+                }
             }
         }
     });
@@ -166,9 +176,6 @@ pub(crate) fn build_ui(app: &adw::Application) {
     let sidebar_toolbar = adw::ToolbarView::new();
     sidebar_toolbar.add_top_bar(&sidebar_header);
     sidebar_toolbar.set_content(Some(&sidebar_scroll));
-
-    let content_header = adw::HeaderBar::new();
-    content_header.set_title_widget(Some(&content_title));
 
     let content_toolbar = adw::ToolbarView::new();
     content_toolbar.add_top_bar(&content_header);

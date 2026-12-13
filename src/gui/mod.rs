@@ -12,6 +12,7 @@ pub mod sidebar;
 pub mod ui_commands;
 pub mod utilities;
 pub mod utf_util;
+pub mod watch_list;
 
 pub use crate::logic::config::{ConnectionMode, NetworkMode};
 pub use crate::logic::state::{AppState, EngineState};

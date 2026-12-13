@@ -14,12 +14,35 @@ const RPC_UNUSED_ARG: u32 = 0xfecad0ba;
 const DEFAULT_MAX_BUFFER_SIZE: usize = 0x400;
 const TIMEOUT: Duration = Duration::from_millis(5000);
 
+const WIIU_OFFSET: u64 = 0x503000;
+
+const STATIC_RANGES: [(u64, u64); 3] = [
+    (0x10000000, 0x101DCB94),
+    (0x101DCBA0, 0x101E9710),
+    (0x101EA000, 0x1026F568),
+];
+
+pub fn cemu_to_wiiu_address(addr: u64) -> u64 {
+    if STATIC_RANGES.iter().any(|&(start, end)| (start..=end).contains(&addr)) {
+        addr + WIIU_OFFSET
+    } else {
+        addr
+    }
+}
+
+pub fn wiiu_to_cemu_address(addr: u64) -> u64 {
+    if STATIC_RANGES
+        .iter()
+        .any(|&(start, end)| (start + WIIU_OFFSET..=end + WIIU_OFFSET).contains(&addr))
+    {
+        addr - WIIU_OFFSET
+    } else {
+        addr
+    }
+}
+
 fn translate_address(addr: u64) -> u64 {
-    const WIIU_OFFSET: u64 = 0x503000;
-    let in_rodata = (0x10000000..=0x101DCB94).contains(&addr);
-    let in_data   = (0x101DCBA0..=0x101E9710).contains(&addr);
-    let in_bss    = (0x101EA000..=0x1026F568).contains(&addr);
-    if in_rodata || in_data || in_bss { addr + WIIU_OFFSET } else { addr }
+    cemu_to_wiiu_address(addr)
 }
 
 #[derive(Clone)]
