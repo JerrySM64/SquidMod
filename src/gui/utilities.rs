@@ -133,13 +133,6 @@ pub fn create_utilities_page(state: &Rc<RefCell<AppState>>) -> adw::PreferencesP
                                     std::fs::write(&path, &faceimg)?;
                                 }
 
-                                #[cfg(unix)]
-                                {
-                                    use std::os::unix::fs::PermissionsExt;
-                                    let perms = std::fs::Permissions::from_mode(0o777);
-                                    let _ = std::fs::set_permissions(&path, perms);
-                                }
-
                                 Ok(())
                             } else {
                                 Err(anyhow!("Could not find FaceImg.tga pattern!"))
