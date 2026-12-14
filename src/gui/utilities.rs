@@ -447,7 +447,14 @@ pub fn create_utilities_page(state: &Rc<RefCell<AppState>>) -> adw::PreferencesP
     let state_name_entry = state.clone();
     name_entry.connect_changed(move |e| {
         let text = e.text().to_string();
-        switch_entry.set_sensitive(!text.is_empty());
+        let safe = crate::logic::utilities::is_safe_name(&text);
+        if safe {
+            e.remove_css_class("Error");
+        } else {
+            e.add_css_class("Error");
+        }
+        switch_entry.set_sensitive(!text.is_empty() && safe);
+
         if switch_entry.is_active()
             && let Ok(s) = state_name_entry.try_borrow()
         {
