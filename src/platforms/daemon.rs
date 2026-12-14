@@ -2,13 +2,7 @@ use anyhow::{Result, anyhow};
 use std::io::{Read, Write};
 
 #[cfg(target_os = "macos")]
-use std::os::unix::{
-    fs::PermissionsExt,
-    net::{UnixListener, UnixStream}
-};
-
-#[cfg(target_os = "macos")]
-pub const SOCKET_PATH: &str = "/tmp/squidmod.sock";
+use std::os::unix::net::{UnixListener, UnixStream};
 
 const CMD_READ: u8 = 0x01;
 const CMD_WRITE: u8 = 0x02;
@@ -18,6 +12,7 @@ const MAX_LEN: usize = 0x1000_0000;
 #[cfg(target_os = "macos")]
 mod imp {
     use super::*;
+    use anyhow::Context;
     use libc::{c_void, vm_deallocate};
     use libproc::libproc::proc_pid;
     use libproc::processes;
@@ -38,7 +33,10 @@ mod imp {
     const PROBE_READ_LEN: usize = 20;
 
     pub fn run() -> Result<()> {
-        let pid = find_cemu_process()?;
+        let mut args = std::env::args().skip_while(|a| a != "--root-daemon").skip(1);
+        let sock = args.next().context("Missing socket path")?;
+        let uid: u32 = args.next().context("Missing user id")?.parse()?;
+        let pid = find_cemu_process(uid)?;
 
         let mut task: mach_port_t = 0;
         let kr = unsafe { traps::task_for_pid(traps::mach_task_self(), pid, &mut task) };
@@ -60,7 +58,7 @@ mod imp {
             return Err(anyhow!("Pattern verification failed at {verify_addr:#x}"));
         }
 
-        serve(|stream| handle_client(stream, task, base_address))
+        serve(&sock, |stream| handle_client(stream, task, base_address))
     }
 
     fn handle_client(mut stream: UnixStream, task: mach_port_t, base_address: u64) -> Result<()> {
@@ -192,8 +190,8 @@ mod imp {
         Err(anyhow!("No Wii U RAM region found"))
     }
 
-    fn find_cemu_process() -> Result<i32> {
-        let pids = processes::pids_by_type(processes::ProcFilter::All)
+    fn find_cemu_process(uid: u32) -> Result<i32> {
+        let pids = processes::pids_by_type(processes::ProcFilter::ByUID { uid })
             .map_err(|e| anyhow!("Failed to enumerate processes: {e}"))?;
         for pid in pids {
             if pid == 0 {
@@ -388,14 +386,13 @@ mod imp {
 }
 
 #[cfg(target_os = "macos")]
-fn serve<F>(handler: F) -> Result<()>
+#[cfg(target_os = "macos")]
+fn serve<F>(path: &str, handler: F) -> Result<()>
 where
-    F: Fn(UnixStream) -> Result<()>,
+F: Fn(UnixStream) -> Result<()>,
 {
-    let _ = std::fs::remove_file(SOCKET_PATH);
-    let listener = UnixListener::bind(SOCKET_PATH)
-        .map_err(|e| anyhow!("Failed to bind {SOCKET_PATH}: {e}"))?;
-    std::fs::set_permissions(SOCKET_PATH, std::fs::Permissions::from_mode(0o777))?;
+    unsafe { libc::umask(0) };
+    let listener = UnixListener::bind(path).map_err(|e| anyhow!("Failed to bind {path}: {e}"))?;
 
     match listener.accept() {
         Ok((stream, _)) => {
@@ -406,7 +403,6 @@ where
         Err(e) => eprintln!("[daemon] Accept error: {e}"),
     }
 
-    let _ = std::fs::remove_file(SOCKET_PATH);
     Ok(())
 }
 

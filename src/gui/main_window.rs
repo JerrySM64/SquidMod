@@ -314,7 +314,7 @@ pub(crate) fn build_ui(app: &adw::Application) {
                     <ul>\
                     <li>Fixed a bug where the Scene Mode would display the wrong value</li>\
                     <li>Fixed a bug where the Name Changer could be abused to load an icon font</li>\
-                    <li>Fixed security issues with the root helper on Linux</li>\
+                    <li>Fixed security issues with the root helper on Linux and macOS</li>\
                     </ul>",
                 )
                 .build();
