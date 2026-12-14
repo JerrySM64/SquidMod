@@ -6,7 +6,6 @@ mod platforms;
 mod platform;
 mod id;
 mod logic;
-mod plugin;
 
 pub const PATTERN: [u8; 3] = [0x02, 0xD4, 0xE7];
 pub const MIN_REGION_SIZE: u64 = 1308622848;

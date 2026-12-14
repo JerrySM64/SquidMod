@@ -4,7 +4,6 @@ pub mod connection;
 pub mod graphic_pack_creator;
 pub mod matchinfo;
 pub mod playerinfo;
-pub mod plugin_loop;
 pub mod sceneinfo;
 pub mod settings;
 pub mod state;

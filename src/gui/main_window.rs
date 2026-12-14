@@ -1,10 +1,8 @@
 use crate::gui::{
-    match_info, memory_viewer, player_info, plugin_manager, scene_info, settings, sidebar,
-    ui_commands, utilities,
+    match_info, memory_viewer, player_info, scene_info, settings, sidebar, utilities,
 };
 use crate::logic::config::{ConnectionMode, load_config};
 use crate::logic::connection;
-use crate::logic::plugin_loop;
 use crate::logic::state::{AppState, EngineState};
 use crate::logic::telemetry;
 use adw::prelude::*;
@@ -14,7 +12,6 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,11 +21,7 @@ pub(crate) fn build_ui(app: &adw::Application) {
 
     let engine_state = std::sync::Arc::new(std::sync::Mutex::new(EngineState {
         pmem: None,
-        plugin_manager: crate::plugin::PluginManager::new(),
     }));
-
-    let (ui_tx, ui_rx) = std::sync::mpsc::channel();
-    let (global_tx, global_rx) = std::sync::mpsc::channel();
 
     let cfg = load_config();
     let state = Rc::new(RefCell::new(AppState {
@@ -47,14 +40,9 @@ pub(crate) fn build_ui(app: &adw::Application) {
         sidebar_list: None,
         content_title: None,
         memory_viewer_tabs: None,
-        injected_groups: HashMap::new(),
         engine_state: engine_state.clone(),
-        ui_sender: ui_tx.clone(),
-        global_tx,
         network_mode: cfg.network_mode,
         check_for_updates: cfg.check_for_updates,
-        tab_table: HashMap::new(),
-        group_table: HashMap::new(),
     }));
 
     let window = adw::ApplicationWindow::builder()
@@ -90,13 +78,6 @@ pub(crate) fn build_ui(app: &adw::Application) {
             "memory_viewer" => memory_viewer::create_memory_viewer_page(&state),
             _ => adw::PreferencesPage::new(),
         };
-
-        if *page_name == "utilities" {
-            state.borrow_mut().injected_groups.insert(
-                "utilities".to_string(),
-                glib::object::ObjectExt::downgrade(&page),
-            );
-        }
 
         content_stack.add_named(&page, Some(page_name));
     }
@@ -146,14 +127,12 @@ pub(crate) fn build_ui(app: &adw::Application) {
 
     let menu = gio::Menu::new();
     menu.append(Some("Settings"), Some("app.settings"));
-    menu.append(Some("Plugin Manager"), Some("app.plugin_manager"));
     menu.append(Some("About SquidMod"), Some("app.about"));
 
     #[cfg(target_os = "macos")]
     {
         let app_section = gio::Menu::new();
         app_section.append(Some("Settings..."), Some("app.preferences"));
-        app_section.append(Some("Plugin Manager"), Some("app.plugin_manager"));
         app_section.append(Some("About SquidMod"), Some("app.about"));
 
         let menubar = gio::Menu::new();
@@ -251,8 +230,6 @@ pub(crate) fn build_ui(app: &adw::Application) {
             }
         }
     });
-
-    plugin_loop::spawn_plugin_loop(engine_state.clone(), global_rx);
 
     let shared_config = Arc::new(Mutex::new(telemetry::SharedConfig {
         connection_mode: cfg.connection_mode,
@@ -399,18 +376,6 @@ pub(crate) fn build_ui(app: &adw::Application) {
     app.set_accels_for_action("app.preferences", &[&format!("{modifier}comma")]);
     app.set_accels_for_action("app.quit", &[&format!("{modifier}q")]);
 
-    let plugin_action = gio::SimpleAction::new("plugin_manager", None);
-    let window_weak2 = window.downgrade();
-    let state_clone = state.clone();
-    plugin_action.connect_activate(move |_, _| {
-        if let Some(window) = window_weak2.upgrade() {
-            plugin_manager::show_plugin_manager_window(Some(&window.upcast()), &state_clone);
-        }
-    });
-    app.add_action(&plugin_action);
-
-    plugin_loop::load_startup_plugins(&engine_state, &ui_tx);
-
     window.set_content(Some(&split_view));
     window.set_icon_name(Some("dev.jerrysm64.squidmod"));
     window.present();
@@ -446,6 +411,4 @@ pub(crate) fn build_ui(app: &adw::Application) {
             }
         });
     }
-
-    ui_commands::setup_ui_event_loop(&state, ui_rx);
 }
