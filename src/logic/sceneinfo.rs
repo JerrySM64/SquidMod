@@ -1,5 +1,6 @@
 use anyhow::Result;
 use crate::ProcessMemory;
+use crate::id::get_scene_mode_name;
 
 #[derive(Debug, Clone, Default)]
 pub struct SceneRecord {
@@ -49,83 +50,4 @@ pub fn fetch_scene_info(pm: &ProcessMemory) -> Result<SceneRecord> {
         current_mode,
         current_mode_id,
     })
-}
-
-pub fn get_scene_name(id: u32) -> &'static str {
-    match id {
-        0 => "Boot",
-        1 => "Plaza",
-        2 => "Lobby",
-        3 => "Match",
-        4 => "TeamMatch",
-        5 => "PrivateMatch",
-        6 => "PartyMatch",
-        7 => "VSGame",
-        8 => "Mission",
-        9 => "World",
-        10 => "Duel",
-        11 => "ShootingRange",
-        12 => "WalkThrough",
-        13 => "StaffRoll",
-        14 => "Shop",
-        15 => "Customize",
-        16 => "PlayerMake",
-        17 => "DuelSetting",
-        18 => "DayChange",
-        19 => "Tutorial",
-        20 => "EndingPlaza",
-        21 => "MiniGame",
-        22 => "TitleForShow",
-        23 => "LobbyForShow",
-        24 => "MatchForShow",
-        25 => "TutorialForShow",
-        26 => "ThanksForShow",
-        27 => "DbgEntry",
-        28 => "DbgSetting",
-        29 => "DummyMatch",
-        30 => "DummyTeamMatch",
-        31 => "Viewer",
-        32 => "LytCheck",
-        33 => "TexViewer",
-        34 => "FontViewer",
-        35 => "ModelCapture",
-        36 => "IconCapture",
-        37 => "PlainForPhoto",
-        38 => "GameSample",
-        39 => "LayoutSample",
-        40 => "MiiverseSample",
-        41 => "MiiSample",
-        42 => "NetSample",
-        43 => "FreeTest",
-        44 => "ColTest",
-        45 => "NkjmTest",
-        46 => "MiniGTest",
-        47 => "NfpTest",
-        48 => "CustomTest",
-        _ => "Unknown",
-    }
-}
-
-pub fn get_scene_mode_name(id: i32) -> &'static str {
-    match id {
-        -1 => "cNone",
-        0 => "cVSGame",
-        1 => "cMission",
-        2 => "cPlaza",
-        3 => "cWorld",
-        4 => "cTutForShow",
-        5 => "cTutorial",
-        6 => "cDuel",
-        7 => "cDuelSetting",
-        8 => "cShootingRange",
-        9 => "cWalkThrough",
-        10 => "cStaffRoll",
-        11 => "cLobby",
-        12 => "cShop",
-        13 => "cCustomize",
-        14 => "cFreeTest",
-        15 => "cDbgSetting",
-        16 => "cOther",
-        _ => "Unknown",
-    }
 }

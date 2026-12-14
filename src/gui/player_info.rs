@@ -1,5 +1,6 @@
 use crate::gui::{AppState, NetworkMode};
-use crate::logic::playerinfo::{PlayerRecord, fetch_all_players, gender_label};
+use crate::id::{gender_label, skin_tone_name};
+use crate::logic::playerinfo::{PlayerRecord, fetch_all_players};
 use adw::prelude::*;
 use gtk::glib;
 use gtk4 as gtk;
@@ -32,11 +33,8 @@ pub fn get_player_report(p: &PlayerRecord, state: &AppState) -> String {
         p.gender,
         gender_label(p.gender)
     ));
-    report.push_str(&format!("Skin Tone: {}\n", p.skin_tone));
-    report.push_str(&format!(
-        "Eye Color: {} ({})\n",
-        p.eye_color, p.eye_color_name
-    ));
+    report.push_str(&format!("Skin Tone: {} ({})\n", p.skin_tone, skin_tone_name(p.skin_tone)));
+    report.push_str(&format!("Eye Color: {} ({})\n", p.eye_color, p.eye_color_name));
     report.push_str(&format!("Headgear: {} ({})\n", p.headgear, p.headgear_name));
     report.push_str(&format!("Clothes: {} ({})\n", p.clothes, p.clothes_name));
     report.push_str(&format!("Shoes: {} ({})\n", p.shoes, p.shoes_name));
@@ -115,7 +113,11 @@ pub fn show_player_properties(
         "Gender",
         format!("{} ({})", player.gender, gender_label(player.gender)),
     );
-    add_row(&appearance_group, "Skin Tone", player.skin_tone.to_string());
+    add_row(
+        &appearance_group,
+        "Skin Tone",
+        format!("{} ({})", player.skin_tone, skin_tone_name(player.skin_tone)),
+    );
     add_row(
         &appearance_group,
         "Eye Color",

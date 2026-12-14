@@ -6,7 +6,8 @@ use std::cell::RefCell;
 use std::time::Duration;
 use gtk::glib;
 use crate::gui::AppState;
-use crate::logic::sceneinfo::{fetch_scene_info, get_scene_name};
+use crate::id::get_scene_name;
+use crate::logic::sceneinfo::fetch_scene_info;
 
 pub fn create_scene_info_page(state: &Rc<RefCell<AppState>>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()

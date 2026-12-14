@@ -167,15 +167,6 @@ fn decode_name(bytes: &[u8]) -> String {
         .replace(['\n', '\r'], "")
 }
 
-pub fn gender_label(code: i8) -> &'static str {
-    match code {
-        0 => "Girl",
-        1 => "Boy",
-        2 => "Rival",
-        _ => "Unknown",
-    }
-}
-
 pub fn fetch_all_players(pm: &ProcessMemory, network_mode: NetworkMode) -> Result<FetchResult> {
     let mut players = Vec::new();
 

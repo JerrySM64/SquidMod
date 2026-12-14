@@ -1,4 +1,5 @@
 use crate::ProcessMemory;
+use crate::id::{gamemode_label, hour_label, match_label};
 use crate::logic::playerinfo::PLAYER_ROOT_PTR;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -17,36 +18,6 @@ pub struct MatchRecord {
     pub gamemode_id: i32,
     pub gamemode_label: String,
     pub map_name: String,
-}
-
-pub fn hour_label(hour: i32) -> &'static str {
-    match hour {
-        0 => "Day Time",
-        1 => "Night Mode",
-        _ => "Unknown",
-    }
-}
-
-pub fn match_label(id: i32) -> &'static str {
-    match id {
-        0 => "Turf War",
-        1 => "Ranked Battle",
-        2 => "Splatfest",
-        3 => "Private Battle",
-        4 => "Squad Battle",
-        _ => "Unknown",
-    }
-}
-
-pub fn gamemode_label(id: i32) -> &'static str {
-    match id {
-        -1 => "cNone",
-        0 => "Turf War",
-        1 => "Rainmaker",
-        2 => "Splat Zones",
-        3 => "Tower Control",
-        _ => "Unknown",
-    }
 }
 
 pub fn fetch_match_info(pm: &ProcessMemory) -> Result<MatchRecord> {
