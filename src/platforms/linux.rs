@@ -1,13 +1,11 @@
 use anyhow::{Context, Result, anyhow};
 use libc::{c_void, iovec, process_vm_readv, process_vm_writev};
-use std::os::unix::net::UnixStream;
-use std::sync::{Arc, Mutex};
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    sync::{Arc, Mutex}
 };
-
-use crate::platforms::daemon::SOCKET_PATH;
 
 pub struct MemoryRegion {
     pub start: u64,
@@ -15,9 +13,15 @@ pub struct MemoryRegion {
     pub permissions: String,
 }
 
+struct Daemon {
+    _child: Child,
+    stdin: ChildStdin,
+    stdout: ChildStdout,
+}
+
 enum Inner {
     Direct { pid: i32, base_address: u64 },
-    Ipc(Arc<Mutex<UnixStream>>),
+    Ipc(Arc<Mutex<Daemon>>),
 }
 
 const CMD_READ: u8 = 0x01;
@@ -54,46 +58,31 @@ impl ProcessMemory {
             });
         }
 
-        let mut exe = std::env::var("APPIMAGE").unwrap_or_default();
-        if exe.is_empty() || !std::path::Path::new(&exe).exists() {
-            let current = std::env::current_exe()?;
-            let temp_exe = std::env::temp_dir().join("squidmod_root_daemon");
-            std::fs::copy(&current, &temp_exe).context("Failed to copy daemon to tmp dir")?;
+        let exe = match std::env::var_os("APPIMAGE") {
+            Some(p) if std::path::Path::new(&p).exists() => std::path::PathBuf::from(p),
+            _ => std::env::current_exe()?,
+        };
 
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&temp_exe, std::fs::Permissions::from_mode(0o755))?;
-            exe = temp_exe.to_string_lossy().into_owned();
-        }
-
-        let mut child = std::process::Command::new("pkexec")
+        let mut child = Command::new("pkexec")
             .arg(&exe)
             .arg("--root-daemon")
             .current_dir("/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
             .spawn()
-            .context("Failed to spawn pkexec daemon")?;
+            .context("Failed to spawn pkexec")?;
 
-        let mut stream = None;
-        for _ in 0..60 {
-            if let Ok(Some(status)) = child.try_wait() {
-                return Err(anyhow::anyhow!(
-                    "pkexec daemon crashed prematurely with status: {}",
-                    status
-                ));
-            }
-            match UnixStream::connect(crate::platforms::daemon::SOCKET_PATH) {
-                Ok(s) => {
-                    stream = Some(s);
-                    break;
-                }
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
-            }
+        let stdin = child.stdin.take().ok_or_else(|| anyhow!("No Daemon stdin"))?;
+        let mut stdout = child.stdout.take().ok_or_else(|| anyhow!("No Daemon stdout"))?;
+
+        let mut ready = [0u8; 1];
+        if stdout.read_exact(&mut ready).is_err() || ready[0] != ACK {
+            let status = child.wait()?;
+            return Err(anyhow!("Root Daemon failed to start with code {status}"));
         }
-        let s = stream.ok_or_else(|| anyhow!("Could not connect to daemon at {SOCKET_PATH}"))?;
-        s.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
-        s.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
 
         Ok(Self {
-            inner: Inner::Ipc(Arc::new(Mutex::new(s))),
+            inner: Inner::Ipc(Arc::new(Mutex::new(Daemon { _child: child, stdin, stdout }))),
         })
     }
 
@@ -103,16 +92,16 @@ impl ProcessMemory {
                 direct_read(*pid, base_address + address, length)
             }
             Inner::Ipc(arc) => {
-                let mut stream = arc.lock().map_err(|_| anyhow!("Stream mutex poisoned"))?;
+                let mut d = arc.lock().map_err(|_| anyhow!("Stream mutex poisoned"))?;
                 let mut req = [0u8; 9];
                 req[0] = CMD_READ;
                 req[1..5].copy_from_slice(&(address as u32).to_be_bytes());
                 req[5..9].copy_from_slice(&(length as u32).to_be_bytes());
-                stream
+                d.stdin
                     .write_all(&req)
                     .context("Failed to send read command")?;
                 let mut buf = vec![0u8; length];
-                stream
+                d.stdout
                     .read_exact(&mut buf)
                     .context("Failed to read response")?;
                 Ok(buf)
@@ -129,17 +118,17 @@ impl ProcessMemory {
         match &self.inner {
             Inner::Direct { pid, base_address } => direct_write(*pid, base_address + address, data),
             Inner::Ipc(arc) => {
-                let mut stream = arc.lock().map_err(|_| anyhow!("Stream mutex poisoned"))?;
+                let mut d = arc.lock().map_err(|_| anyhow!("Stream mutex poisoned"))?;
                 let mut req = vec![0u8; 9 + data.len()];
                 req[0] = CMD_WRITE;
                 req[1..5].copy_from_slice(&(address as u32).to_be_bytes());
                 req[5..9].copy_from_slice(&(data.len() as u32).to_be_bytes());
                 req[9..].copy_from_slice(data);
-                stream
+                d.stdin
                     .write_all(&req)
                     .context("Failed to send write command")?;
                 let mut ack = [0u8; 1];
-                stream
+                d.stdout
                     .read_exact(&mut ack)
                     .context("Failed to read write ACK")?;
                 if ack[0] != ACK {
