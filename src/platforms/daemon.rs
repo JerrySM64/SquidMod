@@ -1,17 +1,18 @@
 use anyhow::{Result, anyhow};
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::{UnixListener, UnixStream};
 
-pub const SOCKET_PATH: &str = "/tmp/squidmod.sock";
+#[cfg(target_os = "macos")]
+use std::os::unix::net::{UnixListener, UnixStream};
 
 const CMD_READ: u8 = 0x01;
 const CMD_WRITE: u8 = 0x02;
 const ACK: u8 = 0xAA;
+const MAX_LEN: usize = 0x1000_0000;
 
 #[cfg(target_os = "macos")]
 mod imp {
     use super::*;
+    use anyhow::Context;
     use libc::{c_void, vm_deallocate};
     use libproc::libproc::proc_pid;
     use libproc::processes;
@@ -32,7 +33,10 @@ mod imp {
     const PROBE_READ_LEN: usize = 20;
 
     pub fn run() -> Result<()> {
-        let pid = find_cemu_process()?;
+        let mut args = std::env::args().skip_while(|a| a != "--root-daemon").skip(1);
+        let sock = args.next().context("Missing socket path")?;
+        let uid: u32 = args.next().context("Missing user id")?.parse()?;
+        let pid = find_cemu_process(uid)?;
 
         let mut task: mach_port_t = 0;
         let kr = unsafe { traps::task_for_pid(traps::mach_task_self(), pid, &mut task) };
@@ -54,7 +58,7 @@ mod imp {
             return Err(anyhow!("Pattern verification failed at {verify_addr:#x}"));
         }
 
-        serve(|stream| handle_client(stream, task, base_address))
+        serve(&sock, |stream| handle_client(stream, task, base_address))
     }
 
     fn handle_client(mut stream: UnixStream, task: mach_port_t, base_address: u64) -> Result<()> {
@@ -69,6 +73,11 @@ mod imp {
                     stream.read_exact(&mut hdr)?;
                     let address = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
                     let length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+
+                    if length > MAX_LEN {
+                        return Err(anyhow!("Request of {length:#x} bytes was rejected"))
+                    }
+
                     let host_addr = base_address.wrapping_add(address);
                     let data = read_raw(task, host_addr, length)?;
                     stream.write_all(&data)?;
@@ -78,6 +87,11 @@ mod imp {
                     stream.read_exact(&mut hdr)?;
                     let address = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
                     let length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+
+                    if length > MAX_LEN {
+                        return Err(anyhow!("Request of {length:#x} bytes was rejected"))
+                    }
+
                     let mut payload = vec![0u8; length];
                     stream.read_exact(&mut payload)?;
                     let host_addr = base_address.wrapping_add(address);
@@ -176,8 +190,8 @@ mod imp {
         Err(anyhow!("No Wii U RAM region found"))
     }
 
-    fn find_cemu_process() -> Result<i32> {
-        let pids = processes::pids_by_type(processes::ProcFilter::All)
+    fn find_cemu_process(uid: u32) -> Result<i32> {
+        let pids = processes::pids_by_type(processes::ProcFilter::ByUID { uid })
             .map_err(|e| anyhow!("Failed to enumerate processes: {e}"))?;
         for pid in pids {
             if pid == 0 {
@@ -215,16 +229,21 @@ mod imp {
 #[cfg(target_os = "linux")]
 mod imp {
     use super::*;
+    use anyhow::Context;
     use std::fs;
     use std::io::BufRead;
-    use std::os::unix::fs::FileExt;
+    use std::os::unix::fs::{FileExt, MetadataExt};
 
     const TARGET_NAMES: &[&str] = &["cemu", "xapfish", ".cemu-wrapped"];
     const PROBE_OFFSET: u64 = 0x0E00_0000;
     const PROBE_READ_LEN: usize = 20;
 
     pub fn run() -> Result<()> {
-        let pid = find_cemu_process()?;
+        let uid: u32 = std::env::var("PKEXEC_UID")
+            .context("Not started through pkexec")?
+            .parse()?;
+
+        let pid = find_cemu_process(uid)?;
         let mem_file = open_mem(pid)?;
         let base_address = find_base_address(pid, &mem_file)?;
 
@@ -237,7 +256,10 @@ mod imp {
             return Err(anyhow!("Failed to find pattern"));
         }
 
-        serve(|stream| handle_client(stream, &mem_file, base_address))
+        let mut out = std::io::stdout().lock();
+        out.write_all(&[ACK])?;
+        out.flush()?;
+        handle_client(std::io::stdin().lock(), out, &mem_file, base_address)
     }
 
     fn open_mem(pid: i32) -> Result<fs::File> {
@@ -249,33 +271,51 @@ mod imp {
             .map_err(|e| anyhow!("Failed to open {path}: {e}"))
     }
 
-    fn handle_client(mut stream: UnixStream, mem_file: &fs::File, base_address: u64) -> Result<()> {
+    fn handle_client(
+        mut input: impl Read,
+        mut out: impl Write,
+        mem_file: &fs::File,
+        base_address: u64,
+    ) -> Result<()> {
         loop {
             let mut cmd = [0u8; 1];
-            if stream.read_exact(&mut cmd).is_err() {
+            if input.read_exact(&mut cmd).is_err() {
                 break;
             }
             match cmd[0] {
                 CMD_READ => {
                     let mut hdr = [0u8; 8];
-                    stream.read_exact(&mut hdr)?;
+                    input.read_exact(&mut hdr)?;
                     let address = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
                     let length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+
+                    if length > MAX_LEN {
+                        return Err(anyhow!("Request of {length:#x} bytes was rejected"))
+                    }
+
                     let host_addr = base_address.wrapping_add(address);
                     let mut data = vec![0u8; length];
                     mem_file.read_exact_at(&mut data, host_addr)?;
-                    stream.write_all(&data)?;
+                    out.write_all(&data)?;
+                    out.flush()?;
                 }
+
                 CMD_WRITE => {
                     let mut hdr = [0u8; 8];
-                    stream.read_exact(&mut hdr)?;
+                    input.read_exact(&mut hdr)?;
                     let address = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
                     let length = u32::from_be_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+
+                    if length > MAX_LEN {
+                        return Err(anyhow!("Request of {length:#x} bytes was rejected"))
+                    }
+
                     let mut payload = vec![0u8; length];
-                    stream.read_exact(&mut payload)?;
+                    input.read_exact(&mut payload)?;
                     let host_addr = base_address.wrapping_add(address);
                     mem_file.write_all_at(&payload, host_addr)?;
-                    stream.write_all(&[ACK])?;
+                    out.write_all(&[ACK])?;
+                    out.flush()?;
                 }
                 _ => break,
             }
@@ -283,7 +323,7 @@ mod imp {
         Ok(())
     }
 
-    fn find_cemu_process() -> Result<i32> {
+    fn find_cemu_process(uid: u32) -> Result<i32> {
         for entry in fs::read_dir("/proc")? {
             let entry = entry?;
             if !entry.file_type()?.is_dir() {
@@ -302,7 +342,9 @@ mod imp {
                 Ok(c) => c.trim().to_string(),
                 Err(_) => continue,
             };
-            if TARGET_NAMES.contains(&comm.as_str()) {
+            if TARGET_NAMES.contains(&comm.as_str())
+                && fs::metadata(format!("/proc/{pid}")).is_ok_and(|m| m.uid() == uid)
+            {
                 return Ok(pid);
             }
         }
@@ -343,14 +385,14 @@ mod imp {
     }
 }
 
-fn serve<F>(handler: F) -> Result<()>
+#[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
+fn serve<F>(path: &str, handler: F) -> Result<()>
 where
-    F: Fn(UnixStream) -> Result<()>,
+F: Fn(UnixStream) -> Result<()>,
 {
-    let _ = std::fs::remove_file(SOCKET_PATH);
-    let listener = UnixListener::bind(SOCKET_PATH)
-        .map_err(|e| anyhow!("Failed to bind {SOCKET_PATH}: {e}"))?;
-    std::fs::set_permissions(SOCKET_PATH, std::fs::Permissions::from_mode(0o777))?;
+    unsafe { libc::umask(0) };
+    let listener = UnixListener::bind(path).map_err(|e| anyhow!("Failed to bind {path}: {e}"))?;
 
     match listener.accept() {
         Ok((stream, _)) => {
@@ -361,7 +403,6 @@ where
         Err(e) => eprintln!("[daemon] Accept error: {e}"),
     }
 
-    let _ = std::fs::remove_file(SOCKET_PATH);
     Ok(())
 }
 

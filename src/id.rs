@@ -627,6 +627,20 @@ pub fn eye_color_name(id: u8) -> &'static str {
     }
 }
 
+pub fn skin_tone_name(id: u8) -> &'static str {
+    match id {
+        0 => "Lightest",
+        1 => "Light",
+        2 => "Medium Light",
+        3 => "Medium",
+        4 => "Medium Dark",
+        5 => "Dark",
+        6 => "Darkest",
+        7 => "Sunburnt",
+        _ => "Unknown",
+    }
+}
+
 pub fn rank_label(id: i8) -> &'static str {
     match id {
         0 => "C-",
@@ -640,6 +654,124 @@ pub fn rank_label(id: i8) -> &'static str {
         8 => "A+",
         9 => "S",
         10 => "S+",
+        _ => "Unknown",
+    }
+}
+
+pub fn hour_label(hour: i32) -> &'static str {
+    match hour {
+        0 => "Day Time",
+        1 => "Night Mode",
+        _ => "Unknown",
+    }
+}
+
+pub fn match_label(id: i32) -> &'static str {
+    match id {
+        0 => "Turf War",
+        1 => "Ranked Battle",
+        2 => "Splatfest",
+        3 => "Private Battle",
+        4 => "Squad Battle",
+        _ => "Unknown",
+    }
+}
+
+pub fn gamemode_label(id: i32) -> &'static str {
+    match id {
+        -1 => "cNone",
+        0 => "Turf War",
+        1 => "Rainmaker",
+        2 => "Splat Zones",
+        3 => "Tower Control",
+        _ => "Unknown",
+    }
+}
+
+pub fn gender_label(code: i8) -> &'static str {
+    match code {
+        0 => "Girl",
+        1 => "Boy",
+        2 => "Rival",
+        _ => "Unknown",
+    }
+}
+
+pub fn get_scene_name(id: u32) -> &'static str {
+    match id {
+        0 => "Boot",
+        1 => "Plaza",
+        2 => "Lobby",
+        3 => "Match",
+        4 => "TeamMatch",
+        5 => "PrivateMatch",
+        6 => "PartyMatch",
+        7 => "VSGame",
+        8 => "Mission",
+        9 => "World",
+        10 => "Duel",
+        11 => "ShootingRange",
+        12 => "WalkThrough",
+        13 => "StaffRoll",
+        14 => "Shop",
+        15 => "Customize",
+        16 => "PlayerMake",
+        17 => "DuelSetting",
+        18 => "DayChange",
+        19 => "Tutorial",
+        20 => "EndingPlaza",
+        21 => "MiniGame",
+        22 => "TitleForShow",
+        23 => "LobbyForShow",
+        24 => "MatchForShow",
+        25 => "TutorialForShow",
+        26 => "ThanksForShow",
+        27 => "DbgEntry",
+        28 => "DbgSetting",
+        29 => "DummyMatch",
+        30 => "DummyTeamMatch",
+        31 => "Viewer",
+        32 => "LytCheck",
+        33 => "TexViewer",
+        34 => "FontViewer",
+        35 => "ModelCapture",
+        36 => "IconCapture",
+        37 => "PlainForPhoto",
+        38 => "GameSample",
+        39 => "LayoutSample",
+        40 => "MiiverseSample",
+        41 => "MiiSample",
+        42 => "NetSample",
+        43 => "FreeTest",
+        44 => "ColTest",
+        45 => "NkjmTest",
+        46 => "MiniGTest",
+        47 => "NfpTest",
+        48 => "CustomTest",
+        _ => "Unknown",
+    }
+}
+
+pub fn get_scene_mode_name(id: i32) -> &'static str {
+    match id {
+        -1 => "cNone",
+        0 => "cVSGame",
+        1 => "cMission",
+        2 => "cPlaza",
+        3 => "cWorld",
+        4 => "cTutForShow",
+        5 => "cTutorial",
+        6 => "cDuel",
+        7 => "cDuelSetting",
+        8 => "cShootingRange",
+        9 => "cWalkThrough",
+        10 => "cStaffRoll",
+        11 => "cLobby",
+        12 => "cShop",
+        13 => "cCustomize",
+        14 => "cFreeTest",
+        15 => "cDbgSetting",
+        16 => "cOther",
         _ => "Unknown",
     }
 }

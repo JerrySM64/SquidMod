@@ -11,12 +11,11 @@ use mach2::{
 use std::io::{Read, Write};
 use std::mem;
 use std::os::unix::net::UnixStream;
+use std::os::unix::fs::DirBuilderExt;
 use std::sync::{Arc, Mutex};
 
 use libproc::libproc::proc_pid;
 use libproc::processes;
-
-use crate::platforms::daemon::SOCKET_PATH;
 
 pub const TARGET_NAMES: &[&str] = &["Cemu", "cemu", "cemu_release", "xapfish"];
 
@@ -39,58 +38,43 @@ pub struct ProcessMemory {
     pub base_address: u64,
 }
 
-fn get_password() -> Option<String> {
-    let output = std::process::Command::new("/usr/bin/osascript")
-        .args([
-            "-e", r#"tell application "System Events""#,
-            "-e", r#"activate"#,
-            "-e", r#"set dlg to display dialog "SquidMod needs your administrator password to read Cemu's memory." with title "SquidMod" default answer "" with icon caution buttons {"OK"} default button "OK" with hidden answer"#,
-            "-e", r#"text returned of dlg"#,
-            "-e", r#"end tell"#,
-        ])
-        .output()
-        .ok()?;
-
-    if !output.status.success() { return None; }
-    let mut pw = String::from_utf8_lossy(&output.stdout).to_string();
-    while pw.ends_with('\n') || pw.ends_with('\r') { pw.pop(); }
-    if pw.is_empty() { None } else { Some(pw) }
-}
-
 impl ProcessMemory {
     pub fn open(_pid: i32, _base_address: u64) -> Result<Self> {
-        if unsafe { libc::geteuid() } != 0 {
-            let password = get_password().ok_or_else(|| anyhow!("Authentication cancelled by user"))?;
-            let exe = std::env::current_exe()?;
-            
-            let mut child = std::process::Command::new("sudo")
-                .arg("-S").arg("--").arg(exe).arg("--root-daemon")
-                .stdin(std::process::Stdio::piped())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn()?;
-            
-            if let Some(mut stdin) = child.stdin.take() {
-                let _ = write!(stdin, "{}\n", password);
-                let _ = stdin.flush();
-            }
+        let dir = std::env::temp_dir().join(format!("squidmod-{}", std::process::id()));
+        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
+        let sock = dir.join("helper.sock");
+
+        let status = std::process::Command::new("/usr/bin/osascript")
+        .args([
+            "-e", "on run argv",
+            "-e", r#"do shell script (quoted form of (item 1 of argv)) & " --root-daemon " & (quoted form of (item 2 of argv)) & " " & (item 3 of argv) & " >/dev/null 2>&1 &" with prompt "SquidMod needs administrator rights to read Cemu's memory." with administrator privileges"#,
+              "-e", "end run",
+        ])
+        .arg(std::env::current_exe()?)
+        .arg(&sock)
+        .arg(unsafe { libc::getuid() }.to_string())
+        .status()?;
+        if !status.success() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(anyhow!("Authentication cancelled by user"));
         }
 
         let mut stream = None;
         for _ in 0..60 {
-            match UnixStream::connect(SOCKET_PATH) {
+            match UnixStream::connect(&sock) {
                 Ok(s) => { stream = Some(s); break; }
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
             }
         }
-        let s = stream.ok_or_else(|| anyhow!("Could not connect to daemon at {SOCKET_PATH}"))?;
+        let _ = std::fs::remove_dir_all(&dir);
+        let s = stream.ok_or_else(|| anyhow!("Could not connect to the root helper"))?;
         s.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
         s.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
 
         Ok(Self {
             stream:       Arc::new(Mutex::new(s)),
-            pid:          0,
-            base_address: 0,
+           pid:          0,
+           base_address: 0,
         })
     }
 

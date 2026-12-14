@@ -1,18 +1,18 @@
 # SquidMod
 
-SquidMod is a cross-platform modding tool for Splatoon. It works with Cemu, Xapfish, and real Wii U consoles. It provides a graphical interface for memory editing, real-time match information, and plugin management.
+SquidMod is a cross-platform modding tool for Splatoon. It works with Cemu, Xapfish, and Wii U consoles. It provides a graphical interface for memory editing, real-time player and match information, and a set of modding utilities.
 
 ## Features
 
 - **Memory Editing**: Read and write process memory for real-time game modifications.
 - **Wii U Support**: Connect to a real Wii U console via TCPGecko for memory editing.
 - **Player Information**: Display player details including name, PID, and gear information.
-- **Match Information**: Display Players and Session ID.
+- **Match Information**: Display the match hourm match type, game mode and current map.
 - **Scene Information**: Show current game scene state.
 - **Memory Viewer**: Inspect memory at specific addresses.
-- **Plugin System**: Extend functionality with plugins.
-- **Network Support**: Compatible with Pretendo and Spacebar.
-- **Cross-Platform**: Native support for Windows, Linux, and macOS.
+- **Watch List**: Keep an eye on values behind pointer chains.
+- **Utilities**: Assembler Utility, Cemu Graphic Pack Creator, UTF Converter, Hex / Decimal Converter, Address Offset Calculator, Name Changer and faceimg.tga dumping.
+- **Network Support**: Compatible with Pretendo and Altendo.
 
 ## Building from Source
 
@@ -49,9 +49,20 @@ make windows-release
 make macos-release
 ```
 
-## Development
+## Nix
 
-A Nix flake is provided for reproducible development environments:
+Run SquidMod stright from the flake:
+```bash
+nix run github:JerrySM64/SquidMod
+```
+
+On NixOS, add the flake as an input and enable the module:
+```nix
+imports = [ squidmod.nixosModules.default ];
+programs.squidmod.enable = true;
+```
+
+A development shell is included as well:
 
 ```bash
 nix develop

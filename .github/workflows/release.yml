@@ -94,8 +94,6 @@ jobs:
             libgtk-4-dev \
             libadwaita-1-dev \
             libglib2.0-dev \
-            libssl-dev \
-            libfuse2 \
             squashfs-tools
 
       - name: Install Rust toolchain
@@ -133,7 +131,7 @@ jobs:
           cp "$APPDIR/usr/share/icons/hicolor/256x256/apps/squidmod.png" "$APPDIR/squidmod.png"
           ln -s squidmod.png "$APPDIR/.DirIcon"
 
-          curl -L -o appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -L -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool.AppImage
           ./appimagetool.AppImage --appimage-extract
           ARCH=x86_64 ./squashfs-root/AppRun "$APPDIR" SquidMod-${{ github.ref_name }}-x86_64.AppImage
