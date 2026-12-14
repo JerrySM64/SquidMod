@@ -301,13 +301,20 @@ pub(crate) fn build_ui(app: &adw::Application) {
                 .website("https://github.com/JerrySM64/SquidMod")
                 .license_type(gtk::License::MitX11)
                 .release_notes(
-                    "<p><em>Changes</em></p>\
+                    "<p><em>New Features</em></p>\
                     <ul>\
-                    <li>Assembler Utility now supports codecaves properly</li>\
+                    <li>Watch List</li>\
+                    <li>Skin Tone Name</li>\
+                    </ul>\
+                    <p><em>Changes</em></p>\
+                    <ul>\
+                    <li>Retired the Plugin Support</li>\
                     </ul>\
                     <p><em>Fixes</em></p>\
                     <ul>\
-                    <li>Wii U implementation fixes</li>\
+                    <li>Fixed a bug where the Scene Mode would display the wrong value</li>\
+                    <li>Fixed a bug where the Name Changer could be abused to load an icon font</li>\
+                    <li>Fixed security issues with the root helper on Linux</li>\
                     </ul>",
                 )
                 .build();

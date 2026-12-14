@@ -1,5 +1,5 @@
 {
-  description = "SquidMod - Modding Tool for Splatoon on Cemu/Xapfish";
+  description = "SquidMod - Modding Tool for Splatoon on Cemu/Xapfish and Wii U";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -20,7 +20,7 @@
           in
           {
             options.programs.squidmod = {
-              enable = lib.mkEnableOption "SquidMod, a modding tool for Splatoon on Cemu/Xapfish";
+              enable = lib.mkEnableOption "SquidMod, a modding tool for Splatoon on Cemu/Xapfish and Wii U";
             };
 
             config = lib.mkIf cfg.enable {
@@ -37,7 +37,7 @@
 
         squidmod = pkgs.rustPlatform.buildRustPackage {
           pname = "squidmod";
-          version = "9.2.0";
+          version = "10.0.0";
           src = ./.;
 
           cargoLock = {
@@ -54,7 +54,6 @@
             gtk4
             libadwaita
             glib
-            openssl
           ];
 
           postInstall = ''
@@ -67,14 +66,14 @@
               name = "SquidMod";
               exec = "SquidMod";
               icon = "dev.jerrysm64.squidmod";
-              comment = "Modding Tool for Splatoon on Cemu/Xapfish";
+              comment = "Modding Tool for Splatoon on Cemu/Xapfish and Wii U";
               desktopName = "SquidMod";
               categories = [ "Game" "Utility" ];
             })
           ];
 
           meta = with pkgs.lib; {
-            description = "Modding Tool for Splatoon on Cemu/Xapfish";
+            description = "Modding Tool for Splatoon on Cemu/Xapfish and Wii U";
             homepage = "https://github.com/JerrySM64/SquidMod";
             license = licenses.mit;
             mainProgram = "SquidMod";

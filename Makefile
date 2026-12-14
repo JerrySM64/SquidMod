@@ -20,16 +20,16 @@ $(REL_DIR):
 $(DBG_DIR):
 	mkdir -p $(DBG_DIR)
 
-DEBIAN_IMG := docker.io/library/debian:13
+BUILD_IMG := docker.io/library/debian:trixie
 
 BASE_DEPS := build-essential ca-certificates curl file git pkg-config \
-             libssl-dev libgtk-4-dev libadwaita-1-dev p7zip-full
+             libgtk-4-dev libadwaita-1-dev p7zip-full
 
 INSTALL_RUST = curl https://sh.rustup.rs -sSf | sh -s -- -y && \
                . \$$HOME/.cargo/env
 
 linux-debug: $(DBG_DIR)
-	podman run --rm -v $(PWD):/project:Z -w /project $(DEBIAN_IMG) bash -c "\
+	podman run --rm -v $(PWD):/project:Z -w /project $(BUILD_IMG) bash -c "\
 		apt-get update && \
 		apt-get install -y --no-install-recommends $(BASE_DEPS) && \
 		$(INSTALL_RUST) && \
@@ -37,9 +37,9 @@ linux-debug: $(DBG_DIR)
 		cp target/debug/$(APP_NAME) $(DBG_DIR)/$(APP_NAME)"
 
 linux-release: $(REL_DIR)
-	podman run --rm -v $(PWD):/project:Z -w /project $(DEBIAN_IMG) bash -c "\
+	podman run --rm -v $(PWD):/project:Z -w /project $(BUILD_IMG) bash -c "\
 		apt-get update && \
-		apt-get install -y --no-install-recommends $(BASE_DEPS) libfuse2 upx-ucl && \
+		apt-get install -y --no-install-recommends $(BASE_DEPS) upx-ucl && \
 		$(INSTALL_RUST) && \
 		cargo build --release && \
 		upx --best --lzma target/release/$(APP_NAME) && \
@@ -54,7 +54,7 @@ linux-release: $(REL_DIR)
 		cp assets/hicolor/256x256/apps/dev.jerrysm64.squidmod.png \"\$$APPDIR/usr/share/icons/hicolor/256x256/apps/squidmod.png\" && \
 		cp \"\$$APPDIR/usr/share/icons/hicolor/256x256/apps/squidmod.png\" \"\$$APPDIR/squidmod.png\" && \
 		ln -s squidmod.png \"\$$APPDIR/.DirIcon\" && \
-		curl -L -o appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage && \
+		curl -L -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage && \
 		7z x appimagetool.AppImage -osquashfs-root -y && \
 		chmod -R +x squashfs-root && \
 		ARCH=x86_64 ./squashfs-root/AppRun \"\$$APPDIR\" $(APP_NAME)-v$(VERSION)-x86_64.AppImage && \
